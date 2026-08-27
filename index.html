@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>schools.dacurate.com — Geolocation Demo (free map stack)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --ink:#171717; --taupe:#6d6658; --line:#d8d0bf; --gold:#f5bc17;
+    --paper:#fffaf0; --green:#1e6e3c; --red:#8a2d2d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#f6f1e8}
+  header{background:var(--ink);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  header .brand{font-weight:800;font-size:15px;letter-spacing:.2px}
+  header .tag{font-size:11px;color:var(--gold);font-weight:600}
+  .wrap{max-width:1100px;margin:0 auto;padding:18px 18px 40px}
+  .note{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--gold);padding:12px 14px;font-size:12.5px;color:var(--ink);line-height:1.6;border-radius:0 6px 6px 0;margin-bottom:16px}
+  .note b{color:var(--ink)}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:11px;font-weight:700;color:var(--taupe);text-transform:uppercase;letter-spacing:.5px}
+  input,select{font-size:13px;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:210px;color:var(--ink)}
+  button{font-size:13px;font-weight:700;padding:9px 14px;border:none;border-radius:6px;cursor:pointer;background:var(--ink);color:#fff}
+  button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button.gold{background:var(--gold);color:var(--ink)}
+  .toggle{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .toggle button{border-radius:0;background:#fff;color:var(--taupe)}
+  .toggle button.active{background:var(--ink);color:#fff}
+  .layout{display:grid;grid-template-columns:1fr 1.1fr;gap:16px}
+  @media(max-width:820px){.layout{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .list{max-height:560px;overflow:auto}
+  .card{padding:12px 14px;border-bottom:1px solid #efe8d8;cursor:pointer}
+  .card:hover{background:var(--paper)}
+  .card h4{margin:0 0 3px;font-size:13.5px}
+  .card .meta{font-size:11.5px;color:var(--taupe)}
+  .card .dist{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:var(--green);background:#eaf5ee;padding:2px 8px;border-radius:20px}
+  .card.open{background:var(--paper);border-left:4px solid var(--gold)}
+  #map{height:560px;width:100%}
+  .marker-pin{background:var(--gold);border:2px solid #fff;width:16px;height:16px;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .leaflet-popup-content{font-size:12.5px}
+  .leaflet-popup-content b{color:var(--ink)}
+  .suggest{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:0 0 6px 6px;box-shadow:0 6px 18px rgba(0,0,0,.12);z-index:1000;display:none;max-height:240px;overflow:auto;margin-top:2px}
+  .suggest-item{padding:9px 11px;font-size:12.5px;color:var(--ink);cursor:pointer;border-bottom:1px solid #f0ece2}
+  .suggest-item:last-child{border-bottom:none}
+  .suggest-item:hover{background:var(--paper)}
+  .suggest-item small{color:var(--taupe);display:block;font-size:11px;margin-top:2px}
+  /* editor */
+  .editor{margin-top:18px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .editor h3{margin:0 0 4px;font-size:14px}
+  .editor p{margin:0 0 12px;font-size:12px;color:var(--taupe)}
+  .editor-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  @media(max-width:820px){.editor-grid{grid-template-columns:1fr}}
+  #editorMap{height:300px;border:1px solid var(--line);border-radius:8px}
+  .coords{font-size:12px;color:var(--ink);font-weight:600;margin-top:10px}
+  .coords span{color:var(--taupe);font-weight:400}
+  .pill{display:inline-block;font-size:11px;background:#eaf5ee;color:var(--green);font-weight:700;padding:3px 9px;border-radius:20px;margin-left:8px}
+  footer{text-align:center;color:var(--taupe);font-size:11.5px;padding:18px}
+  a{color:#0a6cff}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">schools.dacurate.com — Geolocation Demo</div>
+  <div class="tag">Free map stack · no Google Maps · no API keys · ₦0 running cost</div>
+</header>
+
+<div class="wrap">
+  <div class="note">
+    <b>What this proves:</b> the exact mapping architecture quoted for schools.dacurate.com. It uses
+    <b>Leaflet</b> + <b>OpenStreetMap / OpenFreeMap</b> tiles, <b>Nominatim</b> for address lookups, and the
+    <b>haversine</b> formula for distances. There is no Google Maps dependency and no paid key. The sample
+    schools below use real Lagos coordinates. To go live, replace the <code>SCHOOLS</code> array with your 4,331
+    Turso rows (lat/lng fields). Everything else stays the same.
+  </div>
+
+  <div class="controls">
+    <div class="field">
+      <label>Find schools near (address)</label>
+      <input id="addr" type="text" placeholder="e.g. Ikeja, Lagos" value="Ikeja, Lagos" />
+    </div>
+    <div class="field">
+      <label>Within</label>
+      <select id="radius">
+        <option value="2">2 km</option>
+        <option value="5" selected>5 km</option>
+        <option value="10">10 km</option>
+        <option value="25">25 km</option>
+        <option value="9999">Any distance</option>
+      </select>
+    </div>
+    <button class="gold" id="searchBtn">Search near me</button>
+    <button class="ghost" id="geoBtn">Use my GPS location</button>
+    <div class="field" style="margin-left:auto">
+      <label>View</label>
+      <div class="toggle">
+        <button id="listBtn" class="active">List</button>
+        <button id="mapBtn">Map</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="panel list" id="list"></div>
+    <div class="panel"><div id="map"></div></div>
+  </div>
+
+  <div class="editor">
+    <h3>School profile: set your exact location <span class="pill" id="editorStatus">drag the pin</span></h3>
+    <p>This is the school-portal editor flow. The school drags the gold pin to its real location; latitude and
+       longitude are written straight to the database. No address-geocoding service is required at runtime.</p>
+    <div class="editor-grid">
+      <div id="editorMap"></div>
+      <div>
+        <div class="field" style="margin-bottom:12px">
+          <label>School name</label>
+          <input id="schoolName" type="text" value="Grange Schools, Harbour Point" />
+        </div>
+        <div class="field" style="margin-bottom:12px">
+          <label>Or type an address to drop the pin</label>
+          <input id="editorAddr" type="text" placeholder="e.g. Victoria Island, Lagos" />
+          <button class="ghost" id="geocodeBtn" style="margin-top:8px">Drop pin from address</button>
+        </div>
+        <div class="coords" id="coordOut">Latitude: <span>6.4240</span> &nbsp; Longitude: <span>3.4350</span></div>
+        <p style="margin-top:10px">These two numbers are what you save per school. They drive every
+           "near me" search on the public site.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Sample build for Dacurate · mapping cost on this stack: <b>₦0, permanently</b> · © OpenStreetMap contributors · Geocoding by OpenStreetMap (Photon)
+  </footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ---- Sample data: real Lagos coordinates (replace with Turso rows in production) ----
+const SCHOOLS = [
+  { id:1, name:"Grange Schools", area:"Harbour Point, Victoria Island", lat:6.4240, lng:3.4350, type:"Primary & Secondary" },
+  { id:2, name:"Corona School, Ikoyi", area:"Ikoyi", lat:6.4486, lng:3.4347, type:"Primary" },
+  { id:3, name:"Atlantic Hall", area:"Epe", lat:6.5833, lng:3.9667, type:"Secondary, Boarding" },
+  { id:4, name:"Chrisland School, V/I", area:"Victoria Island", lat:6.4281, lng:3.4410, type:"Primary & Secondary" },
+  { id:5, name:"St. Murumba College", area:"Lekki Phase 1", lat:6.4474, lng:3.4759, type:"Secondary" },
+  { id:6, name:"Greenwood House School", area:"Lekki Phase 1", lat:6.4530, lng:3.4790, type:"Primary" },
+  { id:7, name:"Meadow Hall School", area:"Lekki Phase 1", lat:6.4600, lng:3.4880, type:"Primary & Secondary" },
+  { id:8, name:"British International School", area:"Oniru, Victoria Island", lat:6.4205, lng:3.4530, type:"Secondary" },
+  { id:9, name:"Ikorodu Grammar School", area:"Agbede, Ikorodu", lat:6.6136, lng:3.5095, type:"Secondary" },
+  { id:10, name:"Lagos State Model College", area:"Igbo-Olomi, Ikorodu", lat:6.6005, lng:3.4980, type:"Secondary, Boarding" },
+  { id:11, name:"Babington Macaulay Jnr Seminary", area:"Ikorodu", lat:6.6255, lng:3.5160, type:"Secondary, Boarding" },
+  { id:12, name:"Fred Soniki Memorial School", area:"Fred Soniki Street, Agbede, Olosugbo, Ikorodu", lat:6.6148, lng:3.5085, type:"Primary & Secondary" },
+  { id:13, name:"Lifeforth School", area:"Lekki Phase 1", lat:6.4420, lng:3.4810, type:"Primary & Secondary" },
+  { id:14, name:"Lea Primary School", area:"Apapa", lat:6.4530, lng:3.3580, type:"Primary" },
+  { id:15, name:"St. Francis Catholic School", area:"Idi-Oro, Mushin", lat:6.5240, lng:3.3520, type:"Primary" },
+  { id:16, name:"Holy Child College", area:"Obalende, Ikoyi", lat:6.4415, lng:3.4300, type:"Secondary" },
+  { id:17, name:"St. Gregory's College", area:"Obalende, Ikoyi", lat:6.4420, lng:3.4310, type:"Secondary" },
+  { id:18, name:"Lagos State Model Junior College", area:"Agidingbi, Ikeja", lat:6.6010, lng:3.3690, type:"Junior Secondary" },
+  { id:19, name:"Pampers Private School", area:"Gbagada", lat:6.5340, lng:3.3790, type:"Primary" },
+  { id:20, name:"Caleb International School", area:"Magodo", lat:6.6260, lng:3.4070, type:"Primary & Secondary" },
+  { id:21, name:"Vivian Fowler Memorial College", area:"Ikeja", lat:6.5980, lng:3.3620, type:"Secondary (Girls)" },
+  { id:22, name:"Ajah Community High School", area:"Ajah", lat:6.4690, lng:3.5870, type:"Secondary" },
+  { id:23, name:"Dowen College", area:"Lekki Phase 1", lat:6.4440, lng:3.4770, type:"Secondary" },
+  { id:24, name:"Edgefield College", area:"Magodo", lat:6.6280, lng:3.4090, type:"Secondary" },
+  { id:25, name:"Greater Tomorrow School", area:"Ogba, Ikeja", lat:6.5850, lng:3.3600, type:"Primary & Secondary" },
+  { id:26, name:"Ojodu Grammar School", area:"Ojodu", lat:6.6070, lng:3.3890, type:"Secondary" },
+  { id:27, name:"Maryland Comprehensive School", area:"Maryland, Ikeja", lat:6.5770, lng:3.3670, type:"Secondary" },
+  { id:28, name:"Imperial Gate School", area:"Lekki Phase 1", lat:6.4460, lng:3.4820, type:"Primary" },
+  { id:29, name:"Bright Stars School", area:"Surulere", lat:6.4990, lng:3.3520, type:"Primary" },
+  { id:30, name:"Kings College", area:"Lagos Island", lat:6.4530, lng:3.3930, type:"Secondary (Boys)" },
+  { id:31, name:"Queens College", area:"Yaba", lat:6.5150, lng:3.3570, type:"Secondary (Girls)" },
+  { id:32, name:"Cedarvale School", area:"Ajah", lat:6.4650, lng:3.5830, type:"Primary & Secondary" },
+  { id:33, name:"Gberigbe Senior Grammar School", area:"Ikorodu", lat:6.6320, lng:3.5230, type:"Secondary" }
+];
+
+// ---- Haversine distance (no API, pure math) ----
+function haversine(lat1, lng1, lat2, lng2){
+  const R = 6371; // km
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// ---- Map setup ----
+const map = L.map('map', { zoomControl:true }).setView([6.45, 3.47], 11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom:19, attribution:'&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+const editorMap = L.map('editorMap', { maxBounds:[[-90,-180],[90,180]], maxBoundsViscosity:1.0 }).setView([6.4240, 3.4350], 15);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom:19, attribution:'&copy; OpenStreetMap contributors'
+}).addTo(editorMap);
+
+const markerLayer = L.layerGroup().addTo(map);
+let markers = {};
+let userMarker = null;
+let activeId = null;
+
+function schoolIcon(){ return L.divIcon({ className:'', html:'<div class="marker-pin"></div>', iconSize:[16,16], iconAnchor:[8,8] }); }
+
+function renderList(schools, fallback){
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  if(!schools.length){ list.innerHTML = '<div class="card">No schools within this range. Try a wider distance.</div>'; return; }
+  if(fallback){ const note = document.createElement('div'); note.className='card'; note.style.background='var(--paper)'; note.style.color='var(--taupe)'; note.innerHTML = 'No schools inside your selected distance. Showing the nearest ' + schools.length + ' instead:'; list.appendChild(note); }
+  schools.forEach(s => {
+    const d = s.distance != null ? `<span class="dist">${s.distance.toFixed(1)} km</span>` : '';
+    const div = document.createElement('div');
+    div.className = 'card' + (s.id===activeId ? ' open':'');
+    div.innerHTML = `<h4>${s.name}</h4><div class="meta">${s.area} · ${s.type}</div>${d}`;
+    div.onclick = () => focusSchool(s.id);
+    list.appendChild(div);
+  });
+}
+
+function focusSchool(id){
+  activeId = id;
+  const s = SCHOOLS.find(x => x.id===id);
+  map.setView([s.lat, s.lng], 15);
+  if(markers[id]) markers[id].openPopup();
+  renderList(currentResults());
+}
+
+function currentResults(){
+  return lastResults;
+}
+let lastResults = [];
+let lookupNoteEl = null;
+function showLookupNote(addr){
+  const list = document.getElementById('list');
+  if(!lookupNoteEl){
+    lookupNoteEl = document.createElement('div');
+    lookupNoteEl.id = 'lookupNote';
+    lookupNoteEl.style.cssText = 'padding:10px 14px;color:#8a2d2d;font-size:11.5px;background:#fbeae5;border-bottom:1px solid #f0d6cd';
+    list.parentNode.insertBefore(lookupNoteEl, list);
+  }
+  lookupNoteEl.textContent = 'Could not pinpoint "' + addr + '". Showing schools near Lagos instead - try a nearby area (e.g. Ikorodu, Lekki) for tighter results.';
+  lookupNoteEl.style.display = 'block';
+}
+function clearLookupNote(){ if(lookupNoteEl) lookupNoteEl.style.display = 'none'; }
+
+async function geocode(address, bias){
+  // Run every fallback query in parallel and keep whichever hit is actually
+  // closest to the user's context - never just the first one to respond. This
+  // is what stops a weak match on an early fallback (e.g. a small locality
+  // Nominatim doesn't index) from beating out the correct, closer answer that
+  // a later fallback would have found.
+  const attempts = buildQueryFallbacks(address).slice(0, 8);
+  const settled = await Promise.allSettled(attempts.map(async (q) => {
+    // countrycodes=ng scopes every lookup to Nigeria - Dacurate only operates
+    // here, so a same-named street in another country should never win. This is
+    // a business-scope constraint (the equivalent of Google's Places
+    // "components=country:ng" restriction), not a hardcoded neighbourhood list.
+    let url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ng&q=' + encodeURIComponent(q);
+    if(bias){
+      // Soft proximity hint (no bounded=1) - prefer results near the user's
+      // current context without excluding a genuinely distant correct match.
+      const d = 0.6;
+      url += '&viewbox=' + (bias.lng-d) + ',' + (bias.lat+d) + ',' + (bias.lng+d) + ',' + (bias.lat-d);
+    }
+    const res = await fetch(url, { headers:{ 'Accept':'application/json' } });
+    if(!res.ok) return null;
+    const data = await res.json();
+    if(!Array.isArray(data) || !data[0] || !data[0].lat || !data[0].lon) return null;
+    const lat = parseFloat(data[0].lat), lng = parseFloat(data[0].lon);
+    if(Number.isNaN(lat) || Number.isNaN(lng)) return null;
+    return { lat, lng };
+  }));
+  let best = null, bestDist = Infinity;
+  settled.forEach(r => {
+    if(r.status === 'fulfilled' && r.value){
+      const dist = bias ? haversine(bias.lat, bias.lng, r.value.lat, r.value.lng) : 0;
+      if(dist < bestDist){ best = r.value; bestDist = dist; }
+    }
+  });
+  return best;
+}
+
+let pendingCenter = null;
+let searchToken = 0;
+// The one coordinate we start with before we know anything about the user:
+// Lagos city centre (this is a Lagos schools platform). It updates immediately
+// after the user's first successful search, GPS fix, or map pin - from then on
+// every lookup is biased toward THEIR actual context, not a fixed area list.
+let refCenter = { lat:6.5244, lng:3.3792 };
+async function doSearch(){
+  const my = ++searchToken;
+  const addr = document.getElementById('addr').value.trim();
+  if(!addr){ return; }
+  let center = pendingCenter;
+  let usedFallback = false;
+  if(!center){
+    const g = await geocode(addr, refCenter);
+    if(my !== searchToken) return;
+    if(!g){ center = { lat:6.45, lng:3.47 }; usedFallback = true; }
+    else { center = g; }
+  }
+  pendingCenter = null;
+  if(!usedFallback) refCenter = center;
+  if(usedFallback) showLookupNote(addr); else clearLookupNote();
+  if(userMarker) map.removeLayer(userMarker);
+  userMarker = L.circleMarker([center.lat, center.lng], { radius:7, color:'#0a6cff', fillColor:'#0a6cff', fillOpacity:.4 })
+    .addTo(map).bindPopup('Search centre: ' + addr).openPopup();
+
+  if(my !== searchToken) return;
+  const radius = parseFloat(document.getElementById('radius').value);
+  let results = SCHOOLS
+    .map(s => ({ ...s, distance: haversine(center.lat, center.lng, s.lat, s.lng) }))
+    .filter(s => s.distance <= radius)
+    .sort((a,b) => a.distance - b.distance);
+  let isFallback = false;
+  if(!results.length && radius < 9999){
+    results = SCHOOLS
+      .map(s => ({ ...s, distance: haversine(center.lat, center.lng, s.lat, s.lng) }))
+      .sort((a,b) => a.distance - b.distance)
+      .slice(0, 5);
+    isFallback = true;
+  }
+
+  lastResults = results;
+  markerLayer.clearLayers();
+  markers = {};
+  results.forEach(s => {
+    const m = L.marker([s.lat, s.lng], { icon: schoolIcon() })
+      .addTo(markerLayer)
+      .bindPopup(`<b>${s.name}</b><br>${s.area}<br>${s.distance.toFixed(1)} km away`);
+    markers[s.id] = m;
+  });
+  renderList(results, isFallback);
+  if(results.length){
+    const pts = results.map(s => [s.lat, s.lng]).concat([[center.lat, center.lng]]);
+    map.fitBounds(L.latLngBounds(pts).pad(0.25));
+  } else {
+    map.setView([center.lat, center.lng], 12);
+  }
+}
+
+document.getElementById('searchBtn').onclick = doSearch;
+document.getElementById('addr').addEventListener('keydown', e => { if(e.key==='Enter') doSearch(); });
+document.getElementById('radius').addEventListener('change', doSearch);
+
+document.getElementById('geoBtn').onclick = () => {
+  if(!navigator.geolocation){ alert('GPS not available in this browser.'); return; }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude;
+    refCenter = { lat, lng }; // GPS is the strongest possible proximity signal
+    document.getElementById('addr').value = lat.toFixed(4) + ', ' + lng.toFixed(4);
+    if(userMarker) map.removeLayer(userMarker);
+    userMarker = L.circleMarker([lat,lng], { radius:7, color:'#0a6cff', fillColor:'#0a6cff', fillOpacity:.4 }).addTo(map).bindPopup('Your location').openPopup();
+    const radius = parseFloat(document.getElementById('radius').value);
+    const results = SCHOOLS.map(s => ({ ...s, distance: haversine(lat,lng,s.lat,s.lng) })).filter(s => s.distance<=radius).sort((a,b)=>a.distance-b.distance);
+    lastResults = results; markerLayer.clearLayers(); markers={};
+    results.forEach(s => { const m = L.marker([s.lat,s.lng],{icon:schoolIcon()}).addTo(markerLayer).bindPopup(`<b>${s.name}</b><br>${s.distance.toFixed(1)} km away`); markers[s.id]=m; });
+    renderList(results);
+    map.fitBounds(L.latLngBounds(results.map(s=>[s.lat,s.lng]).concat([[lat,lng]])).pad(0.25));
+  }, () => alert('Location permission denied. Use the address box instead.'), { timeout:10000, maximumAge:0 });
+};
+
+// ---- View toggle ----
+document.getElementById('listBtn').onclick = () => { document.getElementById('list').style.display='block'; document.getElementById('listBtn').classList.add('active'); document.getElementById('mapBtn').classList.remove('active'); };
+document.getElementById('mapBtn').onclick = () => { document.getElementById('list').style.display='none'; document.getElementById('mapBtn').classList.add('active'); document.getElementById('listBtn').classList.remove('active'); map.invalidateSize(); };
+
+// ---- Editor: draggable pin ----
+let editorMarker = L.marker([6.4240, 3.4350], { draggable:true }).addTo(editorMap);
+function updateCoord(){
+  const ll = editorMarker.getLatLng();
+  document.querySelector('#coordOut span').textContent = ll.lat.toFixed(4);
+  document.querySelectorAll('#coordOut span')[1].textContent = ll.lng.toFixed(4);
+  const warn = document.getElementById('coordWarn');
+  if(warn) warn.style.display = (Math.abs(ll.lat) < 0.01 && Math.abs(ll.lng) < 0.01) ? 'block' : 'none';
+}
+editorMarker.on('dragend', updateCoord);
+updateCoord();
+
+const coordWarn = document.createElement('div');
+coordWarn.id = 'coordWarn';
+coordWarn.style.cssText = 'color:#8a2d2d;font-size:11px;margin-top:8px;display:none';
+coordWarn.textContent = 'Warning: this location is (0,0) — the null island. Drag the pin to the real place.';
+document.getElementById('editorAddr').parentNode.appendChild(coordWarn);
+
+document.getElementById('geocodeBtn').onclick = async () => {
+  const a = document.getElementById('editorAddr').value.trim();
+  if(!a) return;
+  try {
+    const g = await geocode(a, editorMarker.getLatLng());
+    if(g){ editorMarker.setLatLng([g.lat, g.lng]); editorMap.setView([g.lat, g.lng], 15); updateCoord(); }
+    else alert('Address not found. Drag the pin manually instead.');
+  } catch(e){ alert('Address lookup failed. Check your connection and try again.'); }
+};
+
+// Turn messy free-text ("fred soniki street agbede olosugbo") into progressively
+// simpler queries so the free geocoders can still find the area, like Google does.
+// Geographic relevance comes from PROXIMITY BIAS (lat/lon passed to Photon, a soft
+// viewbox passed to Nominatim - see fetchSuggest()/geocode() below) and a
+// client-side distance sort, not a hardcoded list of place names. That generalises
+// to any city Dacurate expands into, not just Lagos.
+const GEO_NOISE = ['street','st','road','rd','avenue','ave','close','crescent','crest','drive','ln','lane','way','court','ct','plot','house','building','apt','suite','floor','phase 1','phase1','phase 2','phase2','beside','near','opposite','behind','after','before'];
+// minLon,minLat,maxLon,maxLat - the country Dacurate actually operates in.
+const NIGERIA_BBOX = '2.668,4.240,14.678,13.892';
+function buildQueryFallbacks(raw){
+  const base = (raw || '').trim();
+  if(!base) return [];
+  const words = base.split(/\s+/).filter(Boolean);
+  const noNoiseWords = words.filter(w => !GEO_NOISE.includes(w.toLowerCase()));
+  const noNoise = noNoiseWords.join(' ');
+  const out = [];
+  const push = v => { if(v && !out.includes(v)) out.push(v); };
+  push(base);
+  push(noNoise);
+  // Progressively drop from the front - captures the common Nigerian address
+  // pattern "<house/street details> <area>, <city>", where the recognisable
+  // place name tends to sit toward the end.
+  for (let k = noNoiseWords.length - 1; k >= 1; k--) push(noNoiseWords.slice(-k).join(' '));
+  // Individual words, longest first - a longer token is more likely to be a
+  // distinctive place name than a short generic/person word. Short (<3 char)
+  // or purely numeric tokens are skipped: they fuzzy-match random places
+  // worldwide and produce misleading hits.
+  noNoiseWords.slice().sort((a,b) => b.length - a.length).forEach(w => { if(/[a-zA-Z]{3,}/.test(w)) push(w); });
+  return out;
+}
+
+// ---- Free address autocomplete (Photon / OpenStreetMap, no Google, no key) ----
+async function fetchSuggest(q, bias){
+  // Same principle as geocode(): fire every fallback query in parallel, merge
+  // ALL candidates, then rank by distance - so the real closest match always
+  // wins even if a weaker same-named result elsewhere responded first.
+  const attempts = buildQueryFallbacks(q).slice(0, 8);
+  const settled = await Promise.allSettled(attempts.map(async (attempt) => {
+    // NIGERIA_BBOX hard-scopes results to Nigeria (Photon has no country-code
+    // param, so a bounding box does the job) - same reasoning as countrycodes=ng
+    // above: this is a business-scope constraint, not a neighbourhood list.
+    let url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(attempt) + '&lang=en&limit=6&bbox=' + NIGERIA_BBOX;
+    if(bias){ url += '&lat=' + bias.lat + '&lon=' + bias.lng; }
+    const res = await fetch(url);
+    const data = await res.json();
+    return (data && Array.isArray(data.features)) ? data.features : [];
+  }));
+  let collected = [];
+  settled.forEach(r => { if(r.status === 'fulfilled') collected = collected.concat(r.value); });
+  collected = collected.filter(f => f.geometry && Array.isArray(f.geometry.coordinates) && f.geometry.coordinates.length >= 2);
+  // Safety net in case Photon's bbox is soft rather than a hard filter: drop
+  // anything explicitly tagged as outside Nigeria.
+  collected = collected.filter(f => !f.properties || !f.properties.countrycode || f.properties.countrycode === 'NG');
+  if(!collected.length) return [];
+  const seen = new Set();
+  collected = collected.filter(f => {
+    const key = f.geometry.coordinates[1].toFixed(3) + ',' + f.geometry.coordinates[0].toFixed(3);
+    if(seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+  if(bias){
+    collected.sort((a, b) => {
+      const da = haversine(bias.lat, bias.lng, a.geometry.coordinates[1], a.geometry.coordinates[0]);
+      const db = haversine(bias.lat, bias.lng, b.geometry.coordinates[1], b.geometry.coordinates[0]);
+      return da - db;
+    });
+  }
+  return collected;
+}
+function renderSuggest(box, features, onPick, input, bias){
+  box.innerHTML = '';
+  if(!features.length){ box.style.display='none'; return; }
+  features.slice(0,6).forEach(f => {
+    if(!f.geometry || !Array.isArray(f.geometry.coordinates) || f.geometry.coordinates.length < 2) return;
+    const p = f.properties || {};
+    const main = p.name || (p.street ? (p.street + (p.housenumber ? ' ' + p.housenumber : '')) : 'Location');
+    const sub = [p.city||p.county, p.state, p.country].filter(Boolean).join(', ');
+    const distTxt = bias ? haversine(bias.lat, bias.lng, f.geometry.coordinates[1], f.geometry.coordinates[0]).toFixed(1) + ' km away' : '';
+    const div = document.createElement('div');
+    div.className = 'suggest-item';
+    div.innerHTML = main + (distTxt ? ' <small style="color:#1e6e3c;font-weight:700">' + distTxt + '</small>' : '') + (sub ? '<small>' + sub + '</small>' : '');
+    div.onclick = () => { input.value = main; onPick({ lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }); box.style.display='none'; };
+    box.appendChild(div);
+  });
+  box.style.display = box.children.length ? 'block' : 'none';
+}
+function attachAutocomplete(input, onPick, getBias){
+  const box = document.createElement('div');
+  box.className = 'suggest';
+  box.id = input.id === 'editorAddr' ? 'suggestEditor' : 'suggest';
+  input.parentNode.style.position = 'relative';
+  input.parentNode.appendChild(box);
+  let timer = null;
+  let token = 0;
+  input.addEventListener('input', () => {
+    const q = input.value.trim().slice(0, 200);
+    box.style.display = 'none';
+    if(q.length < 3) return;
+    clearTimeout(timer);
+    const my = ++token;
+    timer = setTimeout(async () => {
+      try {
+        const bias = typeof getBias === 'function' ? getBias() : null;
+        const feats = await fetchSuggest(q, bias);
+        if(my === token) renderSuggest(box, feats, onPick, input, bias);
+      }
+      catch(e){ if(my === token) box.style.display = 'none'; }
+    }, 350);
+  });
+  document.addEventListener('click', e => { if(!box.contains(e.target) && !input.parentNode.contains(e.target)) box.style.display = 'none'; });
+}
+
+attachAutocomplete(document.getElementById('addr'), (ll) => { pendingCenter = ll; refCenter = ll; doSearch(); }, () => refCenter);
+attachAutocomplete(document.getElementById('editorAddr'), (ll) => { editorMarker.setLatLng([ll.lat, ll.lng]); editorMap.setView([ll.lat, ll.lng], 15); updateCoord(); }, () => editorMarker.getLatLng());
+
+// ---- initial load ----
+doSearch();
+</script>
+</body>
+</html>
